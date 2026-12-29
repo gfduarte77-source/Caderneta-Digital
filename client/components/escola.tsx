@@ -42,7 +42,61 @@ function Field({label,children,wide=false}:{label:string,children:React.ReactNod
 function Tag({children,tone="gray"}:{children:React.ReactNode,tone?:string}){return <span className={"tag "+tone}>{children}</span>}
 function Panel({title,children,action,subtitle}:{title:string,children:React.ReactNode,action?:React.ReactNode,subtitle?:string}){return <section className="panel"><div className="panel-head"><div><h2>{title}</h2>{subtitle&&<p>{subtitle}</p>}</div>{action}</div>{children}</section>}
 function Table({headers,children}:{headers:React.ReactNode[],children:React.ReactNode}){return <div className="table-wrap"><table><thead><tr>{headers.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>}
-function Bulletin({list,leave,errors}:{list:any[],leave:()=>void,errors:React.ReactNode}){return <div className="bulletin">{errors}<div className="panel-head"><div className="opcao-heading"><img className="opcao-mark" src="/opcao-marca.jpg" alt="Colégio e Curso Opção" width="94" height="66"/><div><p>{school} · 2027</p><h1>Boletim de notas</h1></div></div><button type="button" onClick={leave} className="btn secondary">Sair</button></div>{!list.length&&<p>Não há matrícula ativa vinculada a esta conta.</p>}{list.map((s,i)=><Panel key={i} title={s.name} subtitle={s.room}>{s.subjects.map((c:any,j:number)=><div key={j} className="block"><h3>{c.subject}</h3><Table headers={["Bimestre",...slots,"Média","Rec.","Média final"]}>{c.periods.map((p:any,k:number)=><tr key={k}><td>{k+1}º</td>{p.av.map((n:any,i:number)=><td key={i}>{fnum(n)}</td>)}<td>{fnum(p.avg)}</td><td>{fnum(p.rec)}</td><td>{fnum(p.final)}</td></tr>)}</Table><p>Média anual <b>{fnum(c.annual)}</b> · Recuperação final <b>{fnum(c.exam)}</b></p></div>)}</Panel>)}</div>}
+type SubjectGrades = ReturnType<typeof result> & {subject:string};
+type StudentBulletin = {name:string;room:string;subjects:SubjectGrades[]};
+
+const gradeHeaders = ["Bimestre", ...slots, "Média", "Rec.", "Média final"];
+const bulletinHeaders = ["Aluno", "Sala", "Disciplina", ...gradeHeaders, "Média anual", "Rec. final", "Situação"];
+
+function periodRows(grades:SubjectGrades){
+ return grades.periods.map((period,index)=>[
+  (index+1)+"º", ...period.av.map(fnum), fnum(period.avg), fnum(period.rec), fnum(period.final)
+ ]);
+}
+
+function exportBulletinRows(student:StudentBulletin){
+ return student.subjects.flatMap(course=>periodRows(course).map(row=>[
+  student.name, student.room, course.subject, ...row, fnum(course.annual), fnum(course.exam), course.status
+ ]));
+}
+
+function GradeDetails({student}:{student:StudentBulletin}){
+ return <section className="grade-sheet">
+  <h2>{student.name} <span>· {student.room}</span></h2>
+  {student.subjects.map((course,j)=><article className="grade-subject" key={j}>
+   <h3>{course.subject}</h3>
+   <table aria-label={course.subject+" · "+student.name}>
+    <thead><tr>{gradeHeaders.map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
+    <tbody>{periodRows(course).map(([term,...scores])=><tr key={term}>
+     <th scope="row">{term}</th>
+     {scores.map((score,index)=><td key={index}>{score}</td>)}
+    </tr>)}</tbody>
+   </table>
+   <div className="grade-summary">
+    <span>Média anual <strong>{fnum(course.annual)}</strong></span>
+    <span>Recuperação final <strong>{fnum(course.exam)}</strong></span>
+    <span>{course.status}</span>
+   </div>
+  </article>)}
+  <p className="grade-legend">O traço (—) indica uma nota ainda não lançada ou que não se aplica.</p>
+ </section>
+}
+
+function Bulletin({list,leave,errors}:{list:StudentBulletin[],leave:()=>void,errors:React.ReactNode}){
+ return <div className="bulletin">{errors}
+  <div className="panel-head">
+   <div className="opcao-heading">
+    <img className="opcao-mark" src="/opcao-marca.jpg" alt="Colégio e Curso Opção" width="94" height="66"/>
+    <div><p>{school} · 2027</p><h1>Boletim de notas</h1></div>
+   </div>
+   <button type="button" onClick={leave} className="btn secondary">Sair</button>
+  </div>
+  {!list.length&&<p>Não há matrícula ativa vinculada a esta conta.</p>}
+  {list.map((student,i)=><div className="panel" key={i}>
+   <GradeDetails student={student}/>
+  </div>)}
+ </div>
+}
 const courseLabel=(c:Row)=>c.room+" · "+c.subject;
 const statusLabel=(v:Status)=>({P:"Presente",F:"Falta",FJ:"Justificada",A:"Atraso"})[v];
 function Mark({value,onSave,label,disabled}:{value?:number,onSave:(n?:number)=>void,label:string,disabled?:boolean}){
@@ -206,16 +260,24 @@ export default function Escola({name,onExpire}:{name:string,onExpire:()=>void}){
  const within=(x:Row)=>(!start||x.date>=start)&&(!end||x.date<=end);
  const reportGroups=groups.filter(c=>(!filter||c.room===filter)&&(!subject||c.subject===subject));
  const lines:any[][]=[];let heads:string[]=[];
+ const detailByStudent=new Map<string,StudentBulletin>();
  if(page==="Relatórios"){
  const index=reportList.indexOf(report);
- heads=[["Aluno","Sala","Disciplina",...terms.map(t=>t+"º bim."),"Anual","Rec. final","Situação"],["Aluno","Sala","Disciplina","Aulas","P","F","FJ","A","Frequência","Faltas (%)"],["Aluno","Sala","Disciplina","Data","Tipo","Aulas"],["Aluno","Sala","Disciplina","Período","Antes","Rec.","Após"],["Sala","Disciplina","Alunos","Aulas","Frequência","Média anual"],["Aluno","Sala","Disciplina","Data","Categoria","Observação"],["Aluno","Sala","Disciplina","Frequência","Bimestre","Anual"]][index];
+ heads=[bulletinHeaders,["Aluno","Sala","Disciplina","Aulas","P","F","FJ","A","Frequência","Faltas (%)"],["Aluno","Sala","Disciplina","Data","Tipo","Aulas"],["Aluno","Sala","Disciplina","Período","Antes","Rec.","Após"],["Sala","Disciplina","Alunos","Aulas","Frequência","Média anual"],["Aluno","Sala","Disciplina","Data","Categoria","Observação"],["Aluno","Sala","Disciplina","Frequência","Bimestre","Anual"]][index];
  for(const c of reportGroups){
  const roster=students.filter(s=>s.room===c.room&&(!pupil||s.id===pupil)),ls=data.lessons.filter(l=>l.classId===c.id&&within(l));
  if(index===4&&roster.length)lines.push([c.room,c.subject,roster.length,ls.reduce((n,l)=>n+l.count,0),percent(mean(roster.map(s=>freq(s,ls).percent))),fnum(mean(roster.map(s=>grade(s,c.id).annual)))]);
  if(index===5)data.notes.filter(n=>n.classId===c.id&&(!pupil||n.studentId===pupil)&&within(n)).forEach(n=>lines.push([studentName(n.studentId),c.room,c.subject,fmtDate(n.date),n.category,n.body]));
  for(const s of roster){
  const g=grade(s,c.id),f=freq(s,ls),base=[s.name,c.room,c.subject];
- if(index===0)lines.push([...base,...g.periods.map(p=>fnum(p.final)),fnum(g.annual),fnum(g.exam),g.status]);
+ if(index===0){
+  let detail=detailByStudent.get(s.id);
+  if(!detail){
+   detail={name:s.name,room:s.room,subjects:[]};
+   detailByStudent.set(s.id,detail);
+  }
+  detail.subjects.push({subject:c.subject,...g});
+ }
  if(index===1)lines.push([...base,f.total,f.P,f.F,f.FJ,f.A,percent(f.percent),percent(f.percent===null?null:100-f.percent)]);
  if(index===2)ls.filter(l=>["F","FJ"].includes(l.attendance[s.id])).forEach(l=>lines.push([...base,fmtDate(l.date),l.attendance[s.id],l.count]));
  if(index===3){g.periods.forEach((p,i)=>{if(p.needs)lines.push([...base,(i+1)+"º bim.",fnum(p.avg),fnum(p.rec),fnum(p.final)])});if(g.needsFinal)lines.push([...base,"Anual",fnum(g.annual),fnum(g.exam),"Pendente"])}
@@ -223,6 +285,7 @@ export default function Escola({name,onExpire}:{name:string,onExpire:()=>void}){
  if(index===6&&s.status==="Ativo"&&(low.length||g.needsFinal||(f.percent!=null&&f.percent<schoolSettings.minAttendance+5)))lines.push([...base,percent(f.percent),low.join(", ")||"—",fnum(g.annual)]);
  }
  }}
+ for(const detail of detailByStudent.values())lines.push(...exportBulletinRows(detail));
  const primary=(label:string,action:()=>void)=><button className="btn primary" onClick={action}><Plus size={17}/>{label}</button>;
  const openGroup=(c:Row,p:string)=>{setSelected(c.id);setRoom(c.room);nav(p)};
  const contactLinks=(p:any)=><div className="row-actions">{p.email&&<a href={"mailto:"+p.email} title="E-mail" className="icon-btn"><Mail size={18}/></a>}{p.phone&&<><a href={"tel:"+p.phone.replace(/[^+0-9]/g,"")} title="Ligar" className="icon-btn"><Phone size={17}/></a><a href={chat(p.phone)} target="_blank" rel="noreferrer" title="Abrir WhatsApp" className="icon-btn"><MessageCircle size={18}/></a></>}</div>;
@@ -304,7 +367,9 @@ export default function Escola({name,onExpire}:{name:string,onExpire:()=>void}){
  <Field label="Aluno"><select value={pupil} onChange={e=>setPupil(e.target.value)}><option value="">Todos</option>{students.filter(s=>!filter||s.room===filter).map(s=><option key={s.id} value={s.id}>{s.name} · {s.room}</option>)}</select></Field>
  {![0,3].includes(reportList.indexOf(report))&&<><Field label="Início · aulas e observações"><input type="date" value={start} onChange={e=>setStart(e.target.value)}/></Field><Field label="Fim · aulas e observações"><input type="date" value={end} onChange={e=>setEnd(e.target.value)}/></Field></>}
  </div></Panel>
- <Panel title={report} action={<div className="report-actions"><button className="btn secondary" onClick={()=>exportExcel(heads,lines)}>Excel</button><button className="btn secondary" onClick={()=>download("relatorio.csv","\uFEFF"+[heads,...lines].map(r=>r.map(csvSafe).join(";")).join("\r\n"),"text/csv;charset=utf-8")}>CSV</button><button className="btn primary" onClick={()=>window.print()}><Printer size={16}/>Imprimir / PDF</button></div>}>{lines.length?<div id="print-report"><div className="print-header opcao-heading"><img className="opcao-mark" src="/opcao-marca.jpg" alt="Colégio e Curso Opção" width="94" height="66"/><div><h1>{school}</h1><h2>{report} · 2027</h2></div></div><Table headers={heads}>{lines.map((line,i)=><tr key={i}>{line.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</Table></div>:<Empty heading="Sem registros" body="Confira os filtros selecionados."/>}</Panel></>}
+ <Panel title={report} action={<div className="report-actions"><button className="btn secondary" onClick={()=>exportExcel(heads,lines)}>Excel</button><button className="btn secondary" onClick={()=>download("relatorio.csv","\uFEFF"+[heads,...lines].map(r=>r.map(csvSafe).join(";")).join("\r\n"),"text/csv;charset=utf-8")}>CSV</button><button className="btn primary" onClick={()=>window.print()}><Printer size={16}/>Imprimir / PDF</button></div>}>{lines.length?<div id="print-report"><div className="print-header opcao-heading"><img className="opcao-mark" src="/opcao-marca.jpg" alt="Colégio e Curso Opção" width="94" height="66"/><div><h1>{school}</h1><h2>{report} · 2027</h2></div></div>{detailByStudent.size
+  ?Array.from(detailByStudent,([id,student])=><GradeDetails key={id} student={student}/>)
+  :<Table headers={heads}>{lines.map((line,i)=><tr key={i}>{line.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</Table>}</div>:<Empty heading="Sem registros" body="Confira os filtros selecionados."/>}</Panel></>}
  {admin&&page==="Acessos"&&<>
  <Panel title="Convites e permissões"><div className="block instructions"><p><b>1. Cadastre o perfil</b> em Novo acesso com o e-mail da pessoa. Selecione as disciplinas do professor ou os alunos vinculados ao boletim.</p><p><b>2. Gere o link de acesso</b> e envie pelo canal desejado. Os botões abrem a mensagem para você revisar. A pessoa cria a própria senha pelo link, que vale por 7 dias e só funciona uma vez.</p><p><b>3. Se alguém esquecer a senha,</b> gere um novo link. O anterior deixa de valer. Para encerrar o acesso, inative o perfil.</p></div></Panel>
  <Panel title="Pessoas autorizadas na caderneta" subtitle="O cadastro de um responsável na ficha do aluno não libera o boletim automaticamente."><div className="settings-actions"><div><strong>{name}</strong><p>Conta proprietária · todos os diários</p></div><Tag tone="blue">Administrador</Tag></div>

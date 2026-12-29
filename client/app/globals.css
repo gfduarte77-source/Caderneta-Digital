@@ -248,3 +248,38 @@
 .login-form .btn{justify-content:center;min-height:44px;margin-top:4px}
 .login-form small,.login>small{color:#5b6b85;font-weight:400;line-height:1.45}
 .login p.login-error{color:#a3222b;font-size:.92rem;font-weight:600}
+
+/* Boletim em tela e na impressão */
+.grade-sheet{padding:20px;overflow-wrap:anywhere}
+.grade-sheet+.grade-sheet{border-top:2px solid var(--line)}
+.grade-sheet h2{font-size:1.1rem;color:var(--opcao-blue);break-after:avoid}
+.grade-sheet h2 span{font-size:.92rem;font-weight:500;color:#465677}
+.grade-subject{margin-top:18px;break-inside:avoid}
+.grade-subject h3{margin:0 0 8px;font-size:1rem;color:#243963}
+.grade-subject table{table-layout:fixed;font-variant-numeric:tabular-nums}
+.grade-sheet .grade-subject :is(th,td){text-align:center;white-space:normal;padding:9px 4px;font-size:.875rem;line-height:1.3}
+.grade-subject thead th{background:#edf2ff;color:#233d79}
+.grade-subject tbody th{background:white;color:#405474}
+.grade-subject tbody td:last-child{font-weight:700;color:#1f367b}
+.grade-summary{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.875rem;color:#394765;margin:9px 0 0}
+.grade-summary strong{margin-left:3px}
+.grade-sheet .grade-legend{font-size:.8125rem;color:#53647c;margin:14px 0 0}
+@media screen and (max-width:620px){
+ .grade-sheet{padding:14px 8px}
+ .grade-sheet .grade-subject :is(th,td){padding:9px 1px;font-size:clamp(.68rem,2.95vw,.84rem)}
+ .grade-subject thead th:first-child{width:18%}
+ .grade-subject thead th:last-child{width:17%}
+ .grade-summary{font-size:.82rem;gap:4px 12px}
+}
+@media print{
+ .bulletin>.panel-head button{display:none}
+ .bulletin,.bulletin .panel,.panel:has(.grade-sheet){overflow:visible;padding:0;max-width:none}
+ .grade-sheet{padding:0}
+ .grade-sheet+.grade-sheet,.bulletin .panel+.panel{break-before:page;border:0}
+ .grade-sheet h2{font-size:13pt}
+ .grade-subject{margin-top:10pt}
+ .grade-subject h3{font-size:11pt;margin-bottom:4pt}
+ .grade-sheet .grade-subject :is(th,td){font-size:9pt;padding:3pt}
+ .grade-summary,.grade-sheet .grade-legend{font-size:9pt;margin-top:5pt}
+ .grade-sheet .grade-legend{break-before:avoid}
+}
