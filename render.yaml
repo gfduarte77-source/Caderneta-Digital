@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: caderneta-api
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm ci --workspace server --include=dev && npm run build --workspace server
+    startCommand: npm run start:prod --workspace server
+    healthCheckPath: /healthz
+    buildFilter:
+      paths:
+        - server/**
+        - shared/**
+        - package.json
+        - package-lock.json
+        - render.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: OWNER_EMAIL
+        sync: false

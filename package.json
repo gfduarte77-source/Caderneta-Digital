@@ -1,0 +1,26 @@
+{
+  "name": "caderneta-digital",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "workspaces": [
+    "client",
+    "server",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w server && npm run build -w client",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:generate": "npm run db:generate -w server",
+    "db:migrate": "npm run db:migrate -w server",
+    "owner:invite": "npm run owner:invite -w server --"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "drizzle-orm": "^0.45.4"
+  }
+}

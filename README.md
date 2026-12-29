@@ -2,37 +2,87 @@
 
 Colégio e Curso Opção · Ano letivo 2027
 
-O projeto reúne diários por disciplina, planejamento anual e bimestral, chamada, notas, recuperação, observações pedagógicas, boletins e histórico escolar. A gestão também pode preparar as fichas 18 e 19 para conferência e assinatura.
+Diários por disciplina, planejamento anual e bimestral, chamada, notas, recuperação, observações pedagógicas, boletins e histórico escolar. A gestão também prepara as fichas 18 e 19 para conferência e assinatura.
 
-| Pasta | Para que serve | Armazenamento |
+| Pasta | O que é | Onde roda |
 | --- | --- | --- |
-| [oficial](oficial/) | Aplicação institucional com controle de acesso por perfil | Cloudflare D1 |
+| [client](client/) | Interface em Next.js | Vercel |
+| [server](server/) | API em Node.js (Hono), login e regras de acesso | Render |
+| [shared](shared/) | Cálculo de notas e frequência usado pelos dois lados | Incluído nos dois |
 
-Use um repositório privado. O código inclui a identidade visual da escola. Não inclua nessa pasta cadastros, históricos, relatórios de estudantes, backups nem chaves de acesso.
+O banco é Postgres, hospedado no Neon. O navegador só fala com o endereço do `client`, que repassa `/api/*` para o `server`. Assim o cookie de login fica no mesmo domínio e não é preciso configurar CORS.
 
-## Preparar a aplicação institucional para desenvolvimento
+## Rodar na sua máquina
 
-Use Node.js 22.13 ou superior e npm. Em uma instalação nova, crie o esquema do banco local com as duas migrações, uma única vez e na ordem indicada.
+Você precisa do Node.js 22.13 ou superior e de um Postgres.
 
 ```sh
-cd oficial
-npm ci
-npm run build
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_abnormal_randall_flagg.sql
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_open_galactus.sql
+npm install
+createdb caderneta
+cp server/.env.example server/.env
+npm run db:migrate
+npm run owner:invite -- "Nome de quem administra"
+npm run dev
 ```
 
-Para o perfil de teste local do ambiente portátil, crie `oficial/.dev.vars` com a linha `OWNER_EMAIL=seedy@sites.test` e execute `npm run dev` em `oficial`. A simulação de login só deve ser usada em desenvolvimento na máquina local. Consulte as [notas técnicas](oficial/README.md) para detalhes sobre o ambiente.
+Antes de migrar, ajuste `DATABASE_URL` e `OWNER_EMAIL` em `server/.env`. O comando `owner:invite` mostra o link para criar a senha de administrador. Com o `npm run dev` ligado, abra esse link no navegador.
 
-## Segurança e publicação
+## Login e acessos
 
-Esta cópia contém o código e as migrações SQL. As informações salvas no banco da escola ficam separadas do repositório. Não há sincronização automática com os sites publicados.
+- Não existe cadastro aberto. O administrador é a conta do `OWNER_EMAIL`.
+- As outras pessoas são cadastradas em **Acessos**. O botão **Gerar link** cria um link para a pessoa definir a própria senha. Ele vale por 7 dias e só funciona uma vez.
+- Se alguém esquecer a senha, gere um novo link. Se for o administrador, rode `owner:invite` de novo.
+- Trocar a senha encerra as sessões abertas dessa conta. Uma sessão dura 7 dias.
+- Depois de 10 tentativas em 15 minutos, o login daquele e-mail fica bloqueado até o fim desse período.
+- Inativar um perfil em **Acessos** corta o acesso na hora.
 
-- Na cópia exportada, o acesso administrativo depende de `OWNER_EMAIL` configurado no servidor, e o endereço de convite usa a origem da aplicação. Os identificadores do projeto hospedado foram retirados de `.openai/hosting.json`.
-- A aplicação institucional depende de um Worker, do vínculo `DB` e da autenticação confiável do ChatGPT Sites. Em outra hospedagem, adapte a autenticação antes de disponibilizar o serviço. Nunca aceite cabeçalhos de identidade enviados diretamente pelo visitante.
-- Mantenha o banco de produção separado do ambiente de testes e restrinja os acessos. Confirme as permissões com perfis de teste antes de inserir dados reais. Preserve e teste os backups fora do Git.
-- O GitHub armazena e versiona o código. O GitHub Pages, isoladamente, não executa a API institucional.
+## Publicar
 
-## Verificar o código
+Siga esta ordem, porque cada etapa usa um endereço da anterior.
 
-Em `oficial`, após instalar as dependências, rode `npx tsc --noEmit` e `npm run build`.
+### 1. Neon
+
+1. Crie um projeto na região **AWS US East (N. Virginia)**, a mesma do `render.yaml`.
+2. Em **Connect**, desligue **Connection pooling** e copie a URL. O servidor usa a conexão direta porque também aplica as migrações.
+
+### 2. Render
+
+1. Em **New > Blueprint**, escolha este repositório. O Render lê o [render.yaml](render.yaml).
+2. Preencha `DATABASE_URL` com a URL do Neon e `OWNER_EMAIL` com o e-mail do administrador.
+3. Depois do deploy, confira se `https://<seu-servico>.onrender.com/healthz` responde `ok`.
+
+As migrações rodam sempre que o servidor inicia. No plano gratuito, o serviço dorme após 15 minutos sem uso e leva cerca de um minuto para voltar. A tela de entrada avisa quando isso acontece.
+
+### 3. Vercel
+
+1. Importe o repositório e defina **Root Directory** como `client`.
+2. Crie a variável `API_URL` com o endereço do Render, sem barra no final.
+3. Faça o deploy. Se mudar `API_URL` depois, publique de novo, porque o valor é lido no build.
+
+### 4. Primeiro acesso
+
+Na sua máquina, gere o link do administrador apontando para o banco de produção:
+
+```sh
+DATABASE_URL="<url do Neon>" \
+OWNER_EMAIL="<mesmo e-mail do Render>" \
+APP_URL="https://<seu-projeto>.vercel.app" \
+npm run owner:invite -- "Nome de quem administra"
+```
+
+## Comandos
+
+| Comando | O que faz |
+| --- | --- |
+| `npm run dev` | Sobe `server` e `client` |
+| `npm run build` | Compila os dois |
+| `npm run typecheck` | Confere os tipos |
+| `npm run db:generate` | Gera uma migração após mudar `server/src/db/schema.ts` |
+| `npm run db:migrate` | Aplica as migrações |
+| `npm run owner:invite` | Gera o link de senha do administrador |
+
+## Cuidados
+
+- Não coloque no Git cadastros, históricos, relatórios de estudantes, backups nem chaves de acesso.
+- Use bancos separados para teste e produção.
+- O código inclui a identidade visual da escola. Prefira um repositório privado.

@@ -1,0 +1,35 @@
+{
+  "name": "@caderneta/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "build": "esbuild src/index.ts src/scripts/migrate.ts src/scripts/owner-invite.ts --bundle --platform=node --target=node22 --format=cjs --entry-names=[name] --out-extension:.js=.cjs --external:pg-native --outdir=dist",
+    "start": "node dist/index.cjs",
+    "start:prod": "node dist/migrate.cjs && node dist/index.cjs",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file-if-exists=.env src/scripts/migrate.ts",
+    "owner:invite": "tsx --env-file-if-exists=.env src/scripts/owner-invite.ts"
+  },
+  "dependencies": {
+    "@caderneta/shared": "1.0.0",
+    "@hono/node-server": "^2.2.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.6",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.17",
+    "typescript": "5.9.3"
+  }
+}

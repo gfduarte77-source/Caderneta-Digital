@@ -1,0 +1,10 @@
+{
+  "name": "@caderneta/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/academic.ts"
+  },
+  "types": "./src/academic.ts"
+}

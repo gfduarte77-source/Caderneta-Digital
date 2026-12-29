@@ -1,9 +1,11 @@
 **/.env*
-**/.dev.vars*
-**/.wrangler/
-**/.sites-runtime/
+!**/.env.example
 **/node_modules/
 **/dist/
+**/.next/
+**/next-env.d.ts
+**/*.tsbuildinfo
+**/.vercel/
 **/backups/
 **/exports/
 *.db
